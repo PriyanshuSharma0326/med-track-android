@@ -4,9 +4,7 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Download APK
 
-> **Android APK:** [Download MedTrack APK (Google Drive)](YOUR_GOOGLE_DRIVE_APK_LINK)
-
-*(Replace `YOUR_GOOGLE_DRIVE_APK_LINK` above with your public Google Drive share link once uploaded.)*
+> **Android APK:** [Download MedTrack v1.0.0 APK (Google Drive)](https://drive.google.com/file/d/1YMgHO9wSf_oQbtIXmhWl_OMJNYUdS-g8/view?usp=sharing)
 
 ### How to install on Android
 1. Download the `.apk` file from the link above.
