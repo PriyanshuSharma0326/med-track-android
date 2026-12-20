@@ -12,6 +12,9 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.1.1 (2026-12-20)
+- Fixed edge-to-edge layout overlap on Android so the app header and sidebar sit cleanly below the status bar and above the 3-button / gesture navigation bar (and resize cleanly with the keyboard).
+
 ### v1.1.0 (2026-12-20)
 - Added true background-scheduled Android alarms using `@capacitor/local-notifications` (`allowWhileIdle: true`) so dose and follow-up visit reminders fire even when MedTrack is completely closed.
 - Added rolling 14-day dose alarm scheduling with real medicine names (automatically skips taken doses and respects prescription dates/weekdays).
