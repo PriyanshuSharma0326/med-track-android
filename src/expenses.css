@@ -1,0 +1,92 @@
+@layer components {
+    .dropdown-trigger {
+        @apply flex w-full items-center justify-between gap-2.5 min-h-[39px] py-[9px] px-2.5 border border-line rounded-lg bg-surface text-ink text-[13px] text-left font-[450];
+    }
+}
+.dropdown-trigger svg {
+    @apply shrink-0 text-muted;
+}
+.dropdown-trigger[aria-expanded='true'] {
+    @apply border-accent;
+}
+.dropdown-menu [role='option'] {
+    @apply flex items-center justify-between gap-1.5 text-[13px] p-2 rounded-[5px] font-medium cursor-pointer;
+}
+.dropdown-menu .focused {
+    @apply bg-soft text-accent;
+}
+.expense-filters .filters {
+    @apply m-0;
+}
+.expense-filters .date-picker,
+.range-inputs label {
+    @apply text-muted text-[12px];
+}
+.expense-chart .panel-title svg {
+    @apply text-accent;
+}
+.expense-chart h2 {
+    @apply text-[16px];
+}
+.expense-chart p {
+    @apply text-[12px] text-muted;
+}
+.trend-bars {
+    background: repeating-linear-gradient(to top, transparent 0px 28px, var(--line) 28px 29px);
+}
+.trend-bars button span {
+    @apply w-[85%] max-w-8.5 rounded-t-[3px] bg-accent;
+}
+.chart-axis span:first-child {
+    @apply justify-self-start;
+}
+.chart-axis span:last-child:not(:first-child) {
+    @apply justify-self-end;
+}
+.chart-tooltip strong,
+.chart-tooltip span {
+    @apply block;
+}
+.chart-tooltip span {
+    @apply text-muted mt-[3px];
+}
+.expense-pie > svg:first-child {
+    @apply w-full h-full;
+}
+.expense-pie .pie-icon {
+    @apply absolute pointer-events-none text-muted;
+}
+.expense-pie [tabindex]:hover,
+.expense-pie [tabindex]:focus {
+    @apply stroke-19;
+}
+.expense-pie [role='button'] {
+    outline: none;
+    transition:
+        opacity 140ms ease,
+        stroke-width 140ms ease,
+        filter 140ms ease;
+}
+.expense-pie [role='button']:focus-visible {
+    filter: drop-shadow(0 0 2px var(--accent));
+}
+.expense-pie:has(.selected-slice) [role='button']:not(.selected-slice) {
+    opacity: 0.55;
+}
+.expense-pie .selected-slice {
+    filter: drop-shadow(0 0 3px var(--accent));
+}
+.expense-row + .expense-row {
+    @apply border-t border-t-line;
+}
+.expense-row > svg {
+    @apply text-muted shrink-0;
+}
+@media (max-width: 780px) {
+    .range-inputs label {
+        @apply grid;
+    }
+    .expense-row > svg {
+        @apply hidden;
+    }
+}

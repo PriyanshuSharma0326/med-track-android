@@ -1,0 +1,72 @@
+.avatar-choice[aria-pressed='true'] .profile-glyph {
+    @apply outline-2 outline-accent outline-offset-1;
+}
+.profile-glyph {
+    font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+    background: linear-gradient(145deg, #fff9, transparent 75%), var(--avatar-tint);
+}
+.profile-glyph.gold {
+    --avatar-tint: #f6da92;
+}
+.profile-glyph.sage {
+    --avatar-tint: #c4deaf;
+}
+.profile-glyph.rose {
+    --avatar-tint: #efcbda;
+}
+.profile-glyph.sky {
+    --avatar-tint: #bcdde8;
+}
+.profile-glyph.peach {
+    --avatar-tint: #f0c6aa;
+}
+.profile-glyph.lilac {
+    --avatar-tint: #d8cef0;
+}
+.avatar .profile-glyph {
+    @apply w-full h-full;
+}
+.welcome-screen {
+    background: radial-gradient(ellipse at 50% 43%, var(--soft), transparent 67%), var(--canvas);
+}
+.bmi-dial strong {
+    font: 750 clamp(40px, 8vmin, 60px)/1.12 var(--font-display);
+}
+.tour-track i {
+    @apply w-[9px] h-[5px] rounded-[5px] bg-line;
+}
+.tour-track .filled {
+    @apply bg-accent;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .bmi-dial {
+        animation: bmi-arrive 800ms ease-out both;
+    }
+    .welcome-range,
+    .welcome-result blockquote {
+        animation: reveal-copy 500ms 250ms ease-out both;
+    }
+    .tour-content {
+        animation: reveal-copy 220ms ease-out both;
+    }
+    @keyframes bmi-arrive {
+        from {
+            opacity: 0;
+            transform: translateY(12px) scale(0.86);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+    @keyframes reveal-copy {
+        from {
+            opacity: 0;
+            transform: translateY(5px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}

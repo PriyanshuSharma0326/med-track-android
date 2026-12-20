@@ -1,0 +1,29 @@
+node_modules/
+dist/
+.vite/
+.qa/
+debug.log
+
+# Android build outputs & local config
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/captures/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/capacitor.build.gradle
+android/capacitor.settings.gradle
+android/capacitor-cordova-android-plugins/
+
+# Release signing keys (NEVER commit these)
+*.jks
+*.keystore
+*.aab
+*.apk
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
