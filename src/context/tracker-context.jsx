@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { dateKey } from '../lib/dates';
 import { loadWorkspace, readBackup, storageKey } from '../lib/storage';
-import { dueReminders, notify } from '../lib/reminders';
+import { dueReminders, notify, upcomingNotifications } from '../lib/reminders';
 import { appColors } from '../lib/app-colors';
 import {
     ensureNotificationChannel,
     hideSplashScreen,
+    isNativePlatform,
     registerBackButton,
+    syncScheduledNotifications,
     syncStatusBar,
 } from '../lib/native';
 
@@ -102,6 +104,11 @@ export function TrackerProvider({ children }) {
     }, [toast]);
 
     useEffect(() => {
+        if (!isNativePlatform()) return;
+        syncScheduledNotifications(upcomingNotifications(state)).catch(() => {});
+    }, [state]);
+
+    useEffect(() => {
         function check() {
             const due = dueReminders(state);
             if (!due.length) return;
@@ -110,7 +117,9 @@ export function TrackerProvider({ children }) {
                 delivered: { ...current.delivered, ...Object.fromEntries(due.map((r) => [r.key, true])) },
             }));
             toast(due.map((r) => r.title + ' · ' + r.body).join(' • '));
-            due.forEach((r) => notify(r.title, r.body, r.key).catch(() => {}));
+            if (!isNativePlatform()) {
+                due.forEach((r) => notify(r.title, r.body, r.key).catch(() => {}));
+            }
         }
         check();
         const timer = setInterval(check, 15000);

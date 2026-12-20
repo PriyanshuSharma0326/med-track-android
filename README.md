@@ -4,7 +4,22 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Download APK
 
+> **Latest Release:** `v1.1.0` (background alarms that fire even when the app is closed)
+>
 > **Android APK:** [Download MedTrack v1.0.0 APK (Google Drive)](https://drive.google.com/file/d/1YMgHO9wSf_oQbtIXmhWl_OMJNYUdS-g8/view?usp=sharing)
+>
+> *(Upload `med-track-1.1.0.apk` to Google Drive and replace the link above when ready.)*
+
+## Changelog
+
+### v1.1.0 (2026-12-20)
+- Added true background-scheduled Android alarms using `@capacitor/local-notifications` (`allowWhileIdle: true`) so dose and follow-up visit reminders fire even when MedTrack is completely closed.
+- Added rolling 14-day dose alarm scheduling with real medicine names (automatically skips taken doses and respects prescription dates/weekdays).
+- Added Android `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, and `WAKE_LOCK` permissions plus an **Allow exact timing** button in Settings on Android 12+.
+
+### v1.0.0 (2026-12-20)
+- Initial Android release wrapped with Capacitor (offline-first, no login).
+- Prescriptions, half-tablet support, cabinet stock tracking, health journal, expenses, Excel exports, JSON backups, and native share sheet.
 
 ### How to install on Android
 1. Download the `.apk` file from the link above.

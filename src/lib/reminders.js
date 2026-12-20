@@ -37,6 +37,73 @@ export function dueReminders(state, now = new Date()) {
     return due.filter((message) => !state.delivered[message.key]);
 }
 
+function stableNotificationId(key, base) {
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+        hash = (hash * 31 + key.charCodeAt(i)) % 90000000;
+    }
+    return base + hash;
+}
+
+function scheduledAt(day, time) {
+    const [year, month, date] = day.split('-').map(Number);
+    const [hour, minute] = time.split(':').map(Number);
+    return new Date(year, month - 1, date, hour, minute, 0, 0);
+}
+
+export function upcomingNotifications(state, now = new Date(), days = 14) {
+    const today = dateKey(now);
+    const nowMs = now.getTime();
+    const planned = [];
+
+    if (state.reminders.enabled) {
+        for (let i = 0; i < days; i += 1) {
+            const day = offsetDay(today, i);
+            const schedule = scheduleFor(state, day);
+            for (const slot of slots) {
+                const doses = schedule.filter((dose) => dose.slot === slot && dose.validDose && !dose.taken);
+                if (!doses.length) continue;
+                const time = state.reminders[slot];
+                const at = scheduledAt(day, time);
+                if (at.getTime() <= nowMs) continue;
+                const key = ['dose', day, slot].join('/');
+                if (state.delivered[key]) continue;
+                const names = doses.map((dose) => dose.medicine.name);
+                const summary =
+                    names.length <= 2
+                        ? names.join(', ')
+                        : names.slice(0, 2).join(', ') + ` +${names.length - 2} more`;
+                planned.push({
+                    id: stableNotificationId(key, 100000),
+                    key,
+                    title: `${slot[0].toUpperCase() + slot.slice(1)} dose reminder`,
+                    body: `Time to take: ${summary}`,
+                    at,
+                });
+            }
+        }
+    }
+
+    for (const visit of state.visits) {
+        if (visit.done) continue;
+        const time = visit.time || '09:00';
+        const alertDay = offsetDay(visit.date, -visit.lead);
+        const at = scheduledAt(alertDay, time);
+        if (at.getTime() <= nowMs) continue;
+        const key = ['visit', visit.id, visit.date, time, visit.lead].join('/');
+        if (state.delivered[key]) continue;
+        planned.push({
+            id: stableNotificationId(key, 200000),
+            key,
+            title: visit.title,
+            body: 'Follow-up visit on ' + visit.date + (visit.time ? ' at ' + time : ''),
+            at,
+        });
+    }
+
+    return planned;
+}
+
 export async function notify(title, body, tag) {
     if (isNativePlatform()) {
         await sendNativeNotification(title, body, tag);

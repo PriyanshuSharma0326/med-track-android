@@ -76,9 +76,66 @@ export async function ensureNotificationChannel() {
         id: 'medtrack-reminders',
         name: 'MedTrack Reminders',
         description: 'Dose and follow-up visit reminders',
-        importance: 4,
+        importance: 5,
         visibility: 1,
+        vibration: true,
     });
+}
+
+let lastScheduleSignature = '';
+
+export async function syncScheduledNotifications(planned) {
+    if (!isNativePlatform()) return false;
+    const signature = JSON.stringify(
+        planned.map((item) => [item.id, item.at.getTime(), item.title, item.body]),
+    );
+    if (signature === lastScheduleSignature) return true;
+
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== 'granted') return false;
+
+    const pending = await LocalNotifications.getPending();
+    const stale = pending.notifications
+        .filter((n) => n.id >= 100000)
+        .map((n) => ({ id: n.id }));
+    if (stale.length) {
+        await LocalNotifications.cancel({ notifications: stale });
+    }
+
+    if (planned.length) {
+        await LocalNotifications.schedule({
+            notifications: planned.map((item) => ({
+                id: item.id,
+                title: item.title,
+                body: item.body,
+                channelId: 'medtrack-reminders',
+                schedule: { at: item.at, allowWhileIdle: true },
+                extra: { key: item.key },
+            })),
+        });
+    }
+
+    lastScheduleSignature = signature;
+    return true;
+}
+
+export async function checkExactAlarms() {
+    if (!isNativePlatform()) return 'granted';
+    try {
+        const { LocalNotifications } = await import('@capacitor/local-notifications');
+        const result = await LocalNotifications.checkExactNotificationSetting();
+        return result.exact_alarm;
+    } catch {
+        return 'granted';
+    }
+}
+
+export async function openExactAlarmSettings() {
+    if (!isNativePlatform()) return 'granted';
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const result = await LocalNotifications.changeExactNotificationSetting();
+    return result.exact_alarm;
 }
 
 export async function syncStatusBar(color, isDark) {

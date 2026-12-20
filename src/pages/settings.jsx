@@ -1,6 +1,6 @@
 import TimeField from '../components/time-field';
 import AppColorPicker from '../components/app-color-picker';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Bell,
@@ -21,7 +21,14 @@ import { downloadFile, readBackup } from '../lib/storage';
 import { slots } from '../lib/tracker';
 import { ProfileIcon } from '../components/profile';
 import { calculateBmi } from '../lib/profile';
-import { isNativePlatform, requestNativeNotificationPermission } from '../lib/native';
+import { upcomingNotifications } from '../lib/reminders';
+import {
+    checkExactAlarms,
+    isNativePlatform,
+    openExactAlarmSettings,
+    requestNativeNotificationPermission,
+    syncScheduledNotifications,
+} from '../lib/native';
 
 function AutoAppearanceIcon({ size }) {
     return (
@@ -64,7 +71,14 @@ export default function Settings() {
         ],
     ].filter(([, value]) => value);
     const [backup, setBackup] = useState(null);
+    const [exactAlarmStatus, setExactAlarmStatus] = useState('granted');
     const input = useRef(null);
+    const nativeAndroid = isNativePlatform();
+
+    useEffect(() => {
+        if (!nativeAndroid) return;
+        checkExactAlarms().then(setExactAlarmStatus);
+    }, [nativeAndroid]);
     async function importFile(e) {
         const file = e.target.files[0];
         e.target.value = '';
@@ -76,14 +90,19 @@ export default function Settings() {
         }
     }
     async function enableNotifications() {
-        if (isNativePlatform()) {
+        if (nativeAndroid) {
             try {
                 const permission = await requestNativeNotificationPermission();
-                toast(
-                    permission === 'granted'
-                        ? 'Android notifications enabled.'
-                        : 'In-app reminders are active. Allow notifications in Android app settings for system alerts.',
-                );
+                if (permission === 'granted') {
+                    await syncScheduledNotifications(upcomingNotifications(state));
+                    const exact = await checkExactAlarms();
+                    setExactAlarmStatus(exact);
+                    toast('Background alarms enabled for doses and visits.');
+                } else {
+                    toast(
+                        'In-app reminders are active. Allow notifications in Android app settings for closed-app alarms.',
+                    );
+                }
             } catch {
                 toast('Android notifications are unavailable.');
             }
@@ -176,11 +195,28 @@ export default function Settings() {
                             />
                         </div>
                     ))}
-                    <p>Dose and visit alerts run while MedTrack is open.</p>
-                    <button className="secondary" onClick={enableNotifications}>
-                        <Bell size={15} />
-                        Enable browser notifications
-                    </button>
+                    <p>
+                        {nativeAndroid
+                            ? 'Alarms are scheduled for the next 14 days and fire even when MedTrack is closed. Opening the app keeps them up to date.'
+                            : 'Dose and visit alerts run while MedTrack is open.'}
+                    </p>
+                    <div className="flex items-center flex-wrap gap-3 actions">
+                        <button className="secondary" onClick={enableNotifications}>
+                            <Bell size={15} />
+                            {nativeAndroid ? 'Enable background alarms' : 'Enable browser notifications'}
+                        </button>
+                        {nativeAndroid && exactAlarmStatus !== 'granted' && (
+                            <button
+                                className="secondary"
+                                onClick={async () => {
+                                    const status = await openExactAlarmSettings();
+                                    setExactAlarmStatus(status);
+                                }}
+                            >
+                                Allow exact timing
+                            </button>
+                        )}
+                    </div>
                 </section>
                 <section className="p-[23px] card form">
                     <h2>Appearance</h2>
