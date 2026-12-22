@@ -13,6 +13,9 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.1.2 (2026-12-22)
+- Fixed duplicate keyboard padding that caused a blank gap above the keyboard when focusing input fields.
+
 ### v1.1.1 (2026-12-20)
 - Fixed edge-to-edge layout overlap on Android so the app header and sidebar sit cleanly below the status bar and above the 3-button / gesture navigation bar (and resize cleanly with the keyboard).
 
