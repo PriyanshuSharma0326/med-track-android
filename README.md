@@ -14,6 +14,9 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.2.0 (2026-12-26)
+- Added custom notification tones: pick any audio file from your phone or record a voice reminder (up to 15s) directly in **Settings → Dose reminders**, with live preview and reset to default.
+
 ### v1.1.3 (2026-12-22)
 - Fixed duplicate keyboard padding that caused a blank gap above the keyboard when focusing input fields.
 

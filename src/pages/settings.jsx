@@ -6,13 +6,17 @@ import {
     Bell,
     Download,
     HardDrive,
+    Mic,
     Monitor,
     Moon,
     Pencil,
+    RotateCcw,
     Smartphone,
+    Square,
     Sun,
     Tablet,
     Upload,
+    Volume2,
 } from 'lucide-react';
 import { useTracker } from '../context/tracker-context';
 import { Modal, PageHeading } from '../components/ui';
@@ -26,7 +30,10 @@ import {
     checkExactAlarms,
     isNativePlatform,
     openExactAlarmSettings,
+    playSavedTone,
     requestNativeNotificationPermission,
+    resetCustomTone,
+    saveCustomToneBlob,
     syncScheduledNotifications,
 } from '../lib/native';
 
@@ -72,7 +79,11 @@ export default function Settings() {
     ].filter(([, value]) => value);
     const [backup, setBackup] = useState(null);
     const [exactAlarmStatus, setExactAlarmStatus] = useState('granted');
+    const [recording, setRecording] = useState(false);
     const input = useRef(null);
+    const toneInput = useRef(null);
+    const recorderRef = useRef(null);
+    const recordTimerRef = useRef(null);
     const nativeAndroid = isNativePlatform();
 
     useEffect(() => {
@@ -89,6 +100,84 @@ export default function Settings() {
             toast('Could not import this file. Choose a valid MedTrack JSON backup.');
         }
     }
+    async function applyTone(blob, label, ext) {
+        try {
+            const { channelId, fileName } = await saveCustomToneBlob(blob, ext);
+            update((s) => ({
+                ...s,
+                reminders: {
+                    ...s.reminders,
+                    channelId,
+                    toneFile: fileName,
+                    toneLabel: label,
+                },
+            }));
+            toast(`Notification tone set to "${label}".`);
+        } catch {
+            toast('Could not save this audio as a notification tone.');
+        }
+    }
+
+    async function handleToneFile(e) {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        const ext = file.name.includes('.') ? file.name.split('.').pop() : 'mp3';
+        await applyTone(file, file.name, ext);
+    }
+
+    async function toggleVoiceRecording() {
+        if (recording) {
+            clearTimeout(recordTimerRef.current);
+            recorderRef.current?.stop();
+            return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+            return toast('Voice recording is not supported on this device.');
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const preferredTypes = ['audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm'];
+            const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+            const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+            const chunks = [];
+            recorder.ondataavailable = (ev) => {
+                if (ev.data?.size) chunks.push(ev.data);
+            };
+            recorder.onstop = async () => {
+                stream.getTracks().forEach((t) => t.stop());
+                setRecording(false);
+                if (!chunks.length) return;
+                const type = recorder.mimeType || mimeType || 'audio/webm';
+                const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+                const blob = new Blob(chunks, { type });
+                await applyTone(blob, 'Recorded voice reminder', ext);
+            };
+            recorderRef.current = recorder;
+            recorder.start();
+            setRecording(true);
+            recordTimerRef.current = setTimeout(() => {
+                if (recorder.state === 'recording') recorder.stop();
+            }, 15000);
+        } catch {
+            toast('Allow microphone access to record a voice reminder.');
+        }
+    }
+
+    async function clearCustomTone() {
+        const channelId = await resetCustomTone();
+        update((s) => ({
+            ...s,
+            reminders: {
+                ...s.reminders,
+                channelId,
+                toneFile: '',
+                toneLabel: '',
+            },
+        }));
+        toast('Reset to default notification tone.');
+    }
+
     async function enableNotifications() {
         if (nativeAndroid) {
             try {
@@ -216,6 +305,60 @@ export default function Settings() {
                                 Allow exact timing
                             </button>
                         )}
+                    </div>
+                    <div className="pt-3 mt-1 border-t border-line grid gap-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold">Notification tone</span>
+                            <span className="text-muted truncate max-w-[180px]">
+                                {state.reminders.toneLabel || 'Default system tone'}
+                            </span>
+                        </div>
+                        <div className="flex items-center flex-wrap gap-2">
+                            <button
+                                type="button"
+                                className="secondary"
+                                onClick={() => toneInput.current?.click()}
+                            >
+                                <Upload size={15} />
+                                Choose audio file
+                            </button>
+                            <button
+                                type="button"
+                                className="secondary"
+                                aria-pressed={recording}
+                                onClick={toggleVoiceRecording}
+                            >
+                                {recording ? <Square size={15} /> : <Mic size={15} />}
+                                {recording ? 'Stop recording' : 'Record voice'}
+                            </button>
+                            {state.reminders.toneFile && nativeAndroid && (
+                                <button
+                                    type="button"
+                                    className="secondary"
+                                    onClick={() =>
+                                        playSavedTone(state.reminders.toneFile).catch(() =>
+                                            toast('Could not play preview.'),
+                                        )
+                                    }
+                                >
+                                    <Volume2 size={15} />
+                                    Preview
+                                </button>
+                            )}
+                            {state.reminders.toneLabel && (
+                                <button type="button" className="secondary" onClick={clearCustomTone}>
+                                    <RotateCcw size={15} />
+                                    Reset
+                                </button>
+                            )}
+                            <input
+                                ref={toneInput}
+                                type="file"
+                                accept="audio/*"
+                                className="hidden"
+                                onChange={handleToneFile}
+                            />
+                        </div>
                     </div>
                 </section>
                 <section className="p-[23px] card form">

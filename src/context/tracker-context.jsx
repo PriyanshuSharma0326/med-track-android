@@ -105,7 +105,10 @@ export function TrackerProvider({ children }) {
 
     useEffect(() => {
         if (!isNativePlatform()) return;
-        syncScheduledNotifications(upcomingNotifications(state)).catch(() => {});
+        syncScheduledNotifications(
+            upcomingNotifications(state),
+            state.reminders.channelId || 'medtrack-reminders',
+        ).catch(() => {});
     }, [state]);
 
     useEffect(() => {

@@ -84,11 +84,12 @@ export async function ensureNotificationChannel() {
 
 let lastScheduleSignature = '';
 
-export async function syncScheduledNotifications(planned) {
+export async function syncScheduledNotifications(planned, channelId = 'medtrack-reminders') {
     if (!isNativePlatform()) return false;
-    const signature = JSON.stringify(
-        planned.map((item) => [item.id, item.at.getTime(), item.title, item.body]),
-    );
+    const signature = JSON.stringify([
+        channelId,
+        ...planned.map((item) => [item.id, item.at.getTime(), item.title, item.body]),
+    ]);
     if (signature === lastScheduleSignature) return true;
 
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -109,7 +110,7 @@ export async function syncScheduledNotifications(planned) {
                 id: item.id,
                 title: item.title,
                 body: item.body,
-                channelId: 'medtrack-reminders',
+                channelId: channelId || 'medtrack-reminders',
                 schedule: { at: item.at, allowWhileIdle: true },
                 extra: { key: item.key },
             })),
@@ -118,6 +119,59 @@ export async function syncScheduledNotifications(planned) {
 
     lastScheduleSignature = signature;
     return true;
+}
+
+export async function saveCustomToneBlob(blob, extension = 'm4a') {
+    const cleanExt = String(extension || 'm4a').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'm4a';
+    const fileName = `medtrack_tone_${Date.now()}.${cleanExt}`;
+    const channelId = `medtrack-reminders-custom-${Date.now()}`;
+
+    if (!isNativePlatform()) {
+        return { channelId: 'medtrack-reminders', fileName };
+    }
+
+    const [{ Filesystem, Directory }, { registerPlugin }] = await Promise.all([
+        import('@capacitor/filesystem'),
+        import('@capacitor/core'),
+    ]);
+    const NotificationTone = registerPlugin('NotificationTone');
+    const base64 = await blobToBase64(blob);
+    const saved = await Filesystem.writeFile({
+        path: fileName,
+        data: base64,
+        directory: Directory.Data,
+    });
+
+    await NotificationTone.setCustomChannelSound({
+        channelId,
+        channelName: 'MedTrack Custom Tone',
+        fileUri: saved.uri,
+    });
+
+    lastScheduleSignature = '';
+    return { channelId, fileName };
+}
+
+export async function resetCustomTone() {
+    if (!isNativePlatform()) return 'medtrack-reminders';
+    const { registerPlugin } = await import('@capacitor/core');
+    const NotificationTone = registerPlugin('NotificationTone');
+    await NotificationTone.resetDefaultChannel();
+    lastScheduleSignature = '';
+    return 'medtrack-reminders';
+}
+
+export async function playSavedTone(fileName) {
+    if (!isNativePlatform() || !fileName) return;
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
+    const cap = getCapacitor();
+    const { uri } = await Filesystem.getUri({
+        path: fileName,
+        directory: Directory.Data,
+    });
+    const src = cap.convertFileSrc(uri);
+    const audio = new Audio(src);
+    await audio.play();
 }
 
 export async function checkExactAlarms() {

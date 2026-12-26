@@ -156,7 +156,10 @@ export function readBackup(raw) {
         !['auto', 'dark', 'light'].includes(state.theme) ||
         !record(state.reminders) ||
         typeof state.reminders.enabled !== 'boolean' ||
-        !slots.every((slot) => validTime(state.reminders[slot]))
+        !slots.every((slot) => validTime(state.reminders[slot])) ||
+        (state.reminders.toneLabel != null && !string(state.reminders.toneLabel)) ||
+        (state.reminders.channelId != null && !string(state.reminders.channelId)) ||
+        (state.reminders.toneFile != null && !string(state.reminders.toneFile))
     )
         fail();
     if (!record(state.delivered) || !Object.values(state.delivered).every((v) => v === true)) fail();
