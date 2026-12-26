@@ -36,6 +36,7 @@ public class NotificationTonePlugin extends Plugin {
     private MediaRecorder recorder;
     private File currentRecordingFile;
     private String currentRecordingName;
+    private boolean recordingFinalized = false;
     private MediaPlayer player;
 
     @PluginMethod
@@ -56,18 +57,21 @@ public class NotificationTonePlugin extends Plugin {
     public void scheduleTestAlarm(PluginCall call) {
         try {
             String channelId = call.getString("channelId", AlarmScheduler.DEFAULT_CHANNEL_ID);
+            String toneFile = call.getString("toneFile", "");
             if (channelId == null || channelId.isEmpty() || "medtrack-reminders".equals(channelId)) {
                 channelId = AlarmScheduler.DEFAULT_CHANNEL_ID;
             }
             AlarmScheduler.ensureDefaultAlarmChannel(getContext());
+            AlarmScheduler.ensureSilentAlarmChannel(getContext());
             long triggerAt = System.currentTimeMillis() + 10_000L;
             AlarmScheduler.scheduleOne(
                 getContext(),
                 99999,
                 triggerAt,
                 "MedTrack Test Alarm",
-                "If you hear this while locked, background alarms are working!",
-                channelId
+                "If you hear your chosen tone while locked, background alarms are working!",
+                channelId,
+                toneFile
             );
             JSObject ret = new JSObject();
             ret.put("triggerAt", triggerAt);
@@ -129,12 +133,17 @@ public class NotificationTonePlugin extends Plugin {
             }
 
             File audioFile = new File(path);
-            if (!audioFile.exists()) {
-                call.reject("Audio file not found");
+            if (!audioFile.exists() || audioFile.length() == 0L) {
+                call.reject("Audio file not found or empty");
                 return;
             }
 
-            AlarmScheduler.createCustomAlarmChannel(getContext(), channelId, channelName, audioFile);
+            AlarmScheduler.ensureSilentAlarmChannel(getContext());
+            try {
+                AlarmScheduler.createCustomAlarmChannel(getContext(), channelId, channelName, audioFile);
+            } catch (Exception ignored) {
+                // Fallback channel creation is best-effort; AlarmSoundService reads file directly.
+            }
 
             JSObject ret = new JSObject();
             ret.put("channelId", channelId);
@@ -182,6 +191,8 @@ public class NotificationTonePlugin extends Plugin {
     private void beginRecording(PluginCall call) {
         try {
             releaseRecorder();
+            releasePlayer();
+            recordingFinalized = false;
             Context context = getContext();
             long ts = System.currentTimeMillis();
             currentRecordingName = "medtrack_tone_" + ts + ".m4a";
@@ -197,6 +208,12 @@ public class NotificationTonePlugin extends Plugin {
             mr.setAudioSamplingRate(44100);
             mr.setMaxDuration(15000);
             mr.setOutputFile(currentRecordingFile.getAbsolutePath());
+            mr.setOnInfoListener((mediaRecorder, what, extra) -> {
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                    recordingFinalized = true;
+                    releaseRecorder();
+                }
+            });
             mr.prepare();
             mr.start();
             recorder = mr;
@@ -206,37 +223,54 @@ public class NotificationTonePlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             releaseRecorder();
+            recordingFinalized = false;
             call.reject("Could not start recording: " + e.getMessage());
         }
     }
 
     @PluginMethod
     public void stopRecording(PluginCall call) {
-        if (recorder == null || currentRecordingFile == null) {
+        if (currentRecordingFile == null || (recorder == null && !recordingFinalized)) {
             call.reject("No active recording");
             return;
         }
-        try {
-            recorder.stop();
-        } catch (RuntimeException e) {
-            releaseRecorder();
-            if (currentRecordingFile != null && currentRecordingFile.exists()) {
-                currentRecordingFile.delete();
+        if (!recordingFinalized && recorder != null) {
+            try {
+                recorder.stop();
+            } catch (RuntimeException e) {
+                releaseRecorder();
+                if (currentRecordingFile.exists()) {
+                    currentRecordingFile.delete();
+                }
+                currentRecordingFile = null;
+                currentRecordingName = null;
+                call.reject("Recording was too short. Hold for at least a second and try again.");
+                return;
             }
-            call.reject("Recording was too short. Hold for at least a second and try again.");
+        }
+        recordingFinalized = false;
+        releaseRecorder();
+
+        if (!currentRecordingFile.exists() || currentRecordingFile.length() == 0L) {
+            if (currentRecordingFile.exists()) currentRecordingFile.delete();
+            call.reject("Recorded audio was empty. Please try again.");
             return;
         }
-        releaseRecorder();
 
         try {
             long ts = System.currentTimeMillis();
             String channelId = "medtrack-reminders-custom-" + ts;
-            AlarmScheduler.createCustomAlarmChannel(
-                getContext(),
-                channelId,
-                "MedTrack Custom Tone",
-                currentRecordingFile
-            );
+            AlarmScheduler.ensureSilentAlarmChannel(getContext());
+            try {
+                AlarmScheduler.createCustomAlarmChannel(
+                    getContext(),
+                    channelId,
+                    "MedTrack Custom Tone",
+                    currentRecordingFile
+                );
+            } catch (Exception ignored) {
+                // Fallback channel creation is best-effort; AlarmSoundService reads file directly.
+            }
 
             JSObject ret = new JSObject();
             ret.put("channelId", channelId);

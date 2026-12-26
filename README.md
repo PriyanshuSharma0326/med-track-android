@@ -18,6 +18,12 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.2.4 (2026-12-26)
+- Added native foreground **`AlarmSoundService`** that plays recorded voice reminders and selected audio files directly from app storage via `MediaPlayer` (`USAGE_ALARM`), fixing cases where Android/OEM notification channels fell back to the default notification tone for `.m4a` voice recordings.
+- Fixed **Enable background alarms** in Settings omitting the active custom tone when re-syncing alarms.
+- Added **Stop** action button, swipe-to-dismiss, open-app-to-stop, gentle 1.5s voice repeat gap, 60s auto-stop, and **Test alarm (10s)** now plays your exact custom tone/recording.
+- Fixed `MediaRecorder` 15s max-duration edge case so auto-stopped voice recordings are kept cleanly.
+
 ### v1.2.3 (2026-12-26)
 - Fixed bug where changing a dose reminder time (e.g. evening alarm to the next minute) was skipped because `delivered` keyed only on `day/slot` instead of `day/slot/time`.
 - Added live **Next alarm** status in **Settings → Dose reminders** showing the exact next scheduled alarm and count.

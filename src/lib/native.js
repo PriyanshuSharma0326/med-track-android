@@ -84,12 +84,18 @@ export async function ensureNotificationChannel() {
 
 let lastScheduleSignature = '';
 
-export async function syncScheduledNotifications(planned, channelId = 'medtrack-alarms-v2') {
+export async function syncScheduledNotifications(
+    planned,
+    channelId = 'medtrack-alarms-v2',
+    toneFile = '',
+) {
     if (!isNativePlatform()) return false;
     const resolvedChannel =
         !channelId || channelId === 'medtrack-reminders' ? 'medtrack-alarms-v2' : channelId;
+    const resolvedTone = toneFile || '';
     const signature = JSON.stringify([
         resolvedChannel,
+        resolvedTone,
         ...planned.map((item) => [item.id, item.at.getTime(), item.title, item.body]),
     ]);
     if (signature === lastScheduleSignature) return true;
@@ -123,6 +129,7 @@ export async function syncScheduledNotifications(planned, channelId = 'medtrack-
             title: item.title,
             body: item.body,
             channelId: resolvedChannel,
+            toneFile: resolvedTone,
         })),
     });
 
@@ -130,13 +137,16 @@ export async function syncScheduledNotifications(planned, channelId = 'medtrack-
     return true;
 }
 
-export async function scheduleTestAlarm(channelId = 'medtrack-alarms-v2') {
+export async function scheduleTestAlarm(channelId = 'medtrack-alarms-v2', toneFile = '') {
     if (!isNativePlatform()) return;
     const { registerPlugin } = await import('@capacitor/core');
     const NotificationTone = registerPlugin('NotificationTone');
     const resolvedChannel =
         !channelId || channelId === 'medtrack-reminders' ? 'medtrack-alarms-v2' : channelId;
-    return NotificationTone.scheduleTestAlarm({ channelId: resolvedChannel });
+    return NotificationTone.scheduleTestAlarm({
+        channelId: resolvedChannel,
+        toneFile: toneFile || '',
+    });
 }
 
 export async function checkBatteryOptimization() {

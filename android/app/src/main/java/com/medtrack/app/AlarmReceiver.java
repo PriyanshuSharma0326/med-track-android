@@ -6,12 +6,12 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 public class AlarmReceiver extends BroadcastReceiver {
 
@@ -28,12 +28,11 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
 
         try {
-            AlarmScheduler.ensureDefaultAlarmChannel(context);
-
             int id = intent.getIntExtra("id", (int) (System.currentTimeMillis() % 100000));
             String title = intent.getStringExtra("title");
             String body = intent.getStringExtra("body");
             String channelId = intent.getStringExtra("channelId");
+            String toneFile = intent.getStringExtra("toneFile");
 
             if (title == null || title.isEmpty()) title = "Medication reminder";
             if (body == null || body.isEmpty()) body = "Time to take your dose.";
@@ -41,11 +40,27 @@ public class AlarmReceiver extends BroadcastReceiver {
                 channelId = AlarmScheduler.DEFAULT_CHANNEL_ID;
             }
 
+            // Preferred path: AlarmSoundService plays toneFile directly from internal storage
+            // using MediaPlayer + USAGE_ALARM (no FileProvider/SystemUI URI or codec quirks).
+            try {
+                Intent serviceIntent = new Intent(context, AlarmSoundService.class);
+                serviceIntent.setAction(AlarmSoundService.ACTION_PLAY);
+                serviceIntent.putExtra(AlarmSoundService.EXTRA_ID, id);
+                serviceIntent.putExtra(AlarmSoundService.EXTRA_TITLE, title);
+                serviceIntent.putExtra(AlarmSoundService.EXTRA_BODY, body);
+                serviceIntent.putExtra(AlarmSoundService.EXTRA_TONE_FILE, toneFile == null ? "" : toneFile);
+                ContextCompat.startForegroundService(context, serviceIntent);
+                return;
+            } catch (Exception ignored) {
+                // Fall back to channel-based notification if an OEM blocks foreground service start.
+            }
+
+            AlarmScheduler.ensureDefaultAlarmChannel(context);
+
             NotificationManager manager =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return;
 
-            // Fall back to default alarm channel if a custom channel was deleted.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && manager.getNotificationChannel(channelId) == null) {
                 channelId = AlarmScheduler.DEFAULT_CHANNEL_ID;

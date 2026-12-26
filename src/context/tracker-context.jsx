@@ -107,7 +107,8 @@ export function TrackerProvider({ children }) {
         if (!isNativePlatform()) return;
         syncScheduledNotifications(
             upcomingNotifications(state),
-            state.reminders.channelId || 'medtrack-reminders',
+            state.reminders.channelId || 'medtrack-alarms-v2',
+            state.reminders.toneFile || '',
         ).catch(() => {});
     }, [state]);
 

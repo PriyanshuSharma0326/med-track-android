@@ -21,8 +21,29 @@ public final class AlarmScheduler {
     public static final String PREFS_NAME = "medtrack_native_alarms";
     public static final String KEY_ALARMS = "alarms_json";
     public static final String DEFAULT_CHANNEL_ID = "medtrack-alarms-v2";
+    public static final String SILENT_ALARM_CHANNEL_ID = "medtrack-alarms-silent-v3";
 
     private AlarmScheduler() {}
+
+    public static void ensureSilentAlarmChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager =
+            (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (manager.getNotificationChannel(SILENT_ALARM_CHANNEL_ID) != null) return;
+
+        NotificationChannel channel = new NotificationChannel(
+            SILENT_ALARM_CHANNEL_ID,
+            "MedTrack Alarms (Active Sound)",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription("Plays your exact custom or default alarm tone");
+        channel.enableVibration(true);
+        channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        channel.setBypassDnd(true);
+        channel.setSound(null, null);
+        manager.createNotificationChannel(channel);
+    }
 
     public static void ensureDefaultAlarmChannel(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
@@ -118,7 +139,8 @@ public final class AlarmScheduler {
         int id,
         String title,
         String body,
-        String channelId
+        String channelId,
+        String toneFile
     ) {
         Intent intent = new Intent(context, AlarmReceiver.class);
         intent.setAction("com.medtrack.app.ACTION_ALARM_" + id);
@@ -126,6 +148,7 @@ public final class AlarmScheduler {
         intent.putExtra("title", title);
         intent.putExtra("body", body);
         intent.putExtra("channelId", channelId);
+        intent.putExtra("toneFile", toneFile == null ? "" : toneFile);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -149,7 +172,8 @@ public final class AlarmScheduler {
         long triggerAtMs,
         String title,
         String body,
-        String channelId
+        String channelId,
+        String toneFile
     ) {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
@@ -159,7 +183,7 @@ public final class AlarmScheduler {
                 ? DEFAULT_CHANNEL_ID
                 : channelId;
 
-        PendingIntent operation = alarmPendingIntent(context, id, title, body, resolvedChannel);
+        PendingIntent operation = alarmPendingIntent(context, id, title, body, resolvedChannel, toneFile);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             boolean canUseAlarmClock = true;
@@ -198,7 +222,8 @@ public final class AlarmScheduler {
                         id,
                         item.optString("title", ""),
                         item.optString("body", ""),
-                        item.optString("channelId", DEFAULT_CHANNEL_ID)
+                        item.optString("channelId", DEFAULT_CHANNEL_ID),
+                        item.optString("toneFile", "")
                     );
                     am.cancel(pi);
                 }
@@ -208,6 +233,7 @@ public final class AlarmScheduler {
 
     public static void replaceAll(Context context, JSONArray alarms) {
         ensureDefaultAlarmChannel(context);
+        ensureSilentAlarmChannel(context);
         cancelAllSaved(context);
 
         long now = System.currentTimeMillis();
@@ -221,10 +247,11 @@ public final class AlarmScheduler {
             String title = item.optString("title", "Medication reminder");
             String body = item.optString("body", "Time to take your dose.");
             String channelId = item.optString("channelId", DEFAULT_CHANNEL_ID);
+            String toneFile = item.optString("toneFile", "");
             if ("medtrack-reminders".equals(channelId) || channelId.isEmpty()) {
                 channelId = DEFAULT_CHANNEL_ID;
             }
-            scheduleOne(context, id, triggerAt, title, body, channelId);
+            scheduleOne(context, id, triggerAt, title, body, channelId, toneFile);
             kept.put(item);
         }
 

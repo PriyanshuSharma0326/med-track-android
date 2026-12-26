@@ -248,7 +248,11 @@ export default function Settings() {
             try {
                 const permission = await requestNativeNotificationPermission();
                 if (permission === 'granted') {
-                    await syncScheduledNotifications(upcomingNotifications(state));
+                    await syncScheduledNotifications(
+                        upcomingNotifications(state),
+                        state.reminders.channelId || 'medtrack-alarms-v2',
+                        state.reminders.toneFile || '',
+                    );
                     const exact = await checkExactAlarms();
                     setExactAlarmStatus(exact);
                     toast('Background alarms enabled for doses and visits.');
@@ -410,7 +414,10 @@ export default function Settings() {
                                 className="secondary"
                                 onClick={async () => {
                                     try {
-                                        await scheduleTestAlarm(state.reminders.channelId);
+                                        await scheduleTestAlarm(
+                                            state.reminders.channelId,
+                                            state.reminders.toneFile,
+                                        );
                                         toast('Test alarm set for 10 seconds from now — lock your phone to test!');
                                     } catch (err) {
                                         toast(err?.message || 'Could not schedule test alarm.');
