@@ -5,9 +5,10 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 ## Download APK
 
 ### Latest version
-- **[MedTrack v1.2.2 APK (Google Drive)](https://drive.google.com/file/d/1jJ40BYoCyPmoEhQhbbuiXC-QalyTl7r_/view?usp=sharing)** — Native `AlarmManager.setAlarmClock` engine for reliable lock-screen & background alarms + 10s test button.
+- **[MedTrack v1.2.3 APK (Google Drive)](https://drive.google.com/file/d/1HCmKAlN4KUjo_EKVYILB72ffDQMDfMw1/view?usp=sharing)** — Fixed edited reminder times not rescheduling + added live next-alarm status in Settings.
 
 ### Previous versions
+- [MedTrack v1.2.2 APK (Google Drive)](https://drive.google.com/file/d/1jJ40BYoCyPmoEhQhbbuiXC-QalyTl7r_/view?usp=sharing) — Native `AlarmManager.setAlarmClock` engine for reliable lock-screen & background alarms + 10s test button.
 - [MedTrack v1.2.1 APK (Google Drive)](https://drive.google.com/file/d/1yDVEXwWCAwAY50zjM-XFGkUqFJS_NKfF/view?usp=sharing) — Fixed audio file crash and switched to native Android mic recording + preview.
 - [MedTrack v1.2.0 APK (Google Drive)](https://drive.google.com/file/d/1cCustjzM_HrUsyZrhn9X6Gm6yrF6T1zJ/view?usp=sharing) — Added custom notification tones (pick audio file or record voice reminder).
 - [MedTrack v1.1.3 APK (Google Drive)](https://drive.google.com/file/d/1hnVJjI5LJtE2sWBXekJtGZdBLMiIvkLg/view?usp=sharing) — Fixed blank gap above the keyboard when focusing input fields.
