@@ -161,17 +161,27 @@ export async function resetCustomTone() {
     return 'medtrack-reminders';
 }
 
+export async function startNativeRecording() {
+    if (!isNativePlatform()) throw new Error('Native recording unavailable.');
+    const { registerPlugin } = await import('@capacitor/core');
+    const NotificationTone = registerPlugin('NotificationTone');
+    return NotificationTone.startRecording();
+}
+
+export async function stopNativeRecording() {
+    if (!isNativePlatform()) throw new Error('Native recording unavailable.');
+    const { registerPlugin } = await import('@capacitor/core');
+    const NotificationTone = registerPlugin('NotificationTone');
+    const result = await NotificationTone.stopRecording();
+    lastScheduleSignature = '';
+    return result;
+}
+
 export async function playSavedTone(fileName) {
     if (!isNativePlatform() || !fileName) return;
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const cap = getCapacitor();
-    const { uri } = await Filesystem.getUri({
-        path: fileName,
-        directory: Directory.Data,
-    });
-    const src = cap.convertFileSrc(uri);
-    const audio = new Audio(src);
-    await audio.play();
+    const { registerPlugin } = await import('@capacitor/core');
+    const NotificationTone = registerPlugin('NotificationTone');
+    await NotificationTone.playTone({ fileName });
 }
 
 export async function checkExactAlarms() {

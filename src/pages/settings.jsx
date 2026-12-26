@@ -34,6 +34,8 @@ import {
     requestNativeNotificationPermission,
     resetCustomTone,
     saveCustomToneBlob,
+    startNativeRecording,
+    stopNativeRecording,
     syncScheduledNotifications,
 } from '../lib/native';
 
@@ -113,8 +115,8 @@ export default function Settings() {
                 },
             }));
             toast(`Notification tone set to "${label}".`);
-        } catch {
-            toast('Could not save this audio as a notification tone.');
+        } catch (err) {
+            toast(err?.message || 'Could not save this audio as a notification tone.');
         }
     }
 
@@ -127,6 +129,57 @@ export default function Settings() {
     }
 
     async function toggleVoiceRecording() {
+        if (nativeAndroid) {
+            if (recording) {
+                clearTimeout(recordTimerRef.current);
+                setRecording(false);
+                try {
+                    const { channelId, fileName } = await stopNativeRecording();
+                    update((s) => ({
+                        ...s,
+                        reminders: {
+                            ...s.reminders,
+                            channelId,
+                            toneFile: fileName,
+                            toneLabel: 'Recorded voice reminder',
+                        },
+                    }));
+                    toast('Voice reminder saved as notification tone.');
+                } catch (err) {
+                    toast(err?.message || 'Could not save recorded voice reminder.');
+                }
+                return;
+            }
+            try {
+                await startNativeRecording();
+                setRecording(true);
+                recordTimerRef.current = setTimeout(() => {
+                    stopNativeRecording()
+                        .then(({ channelId, fileName }) => {
+                            setRecording(false);
+                            update((s) => ({
+                                ...s,
+                                reminders: {
+                                    ...s.reminders,
+                                    channelId,
+                                    toneFile: fileName,
+                                    toneLabel: 'Recorded voice reminder',
+                                },
+                            }));
+                            toast('Voice reminder saved (15s max).');
+                        })
+                        .catch(() => setRecording(false));
+                }, 15000);
+            } catch (err) {
+                setRecording(false);
+                const msg =
+                    err?.code === 'PERMISSION_DENIED'
+                        ? 'Allow microphone permission in Android settings to record a voice reminder.'
+                        : err?.message || 'Could not start voice recording.';
+                toast(msg);
+            }
+            return;
+        }
         if (recording) {
             clearTimeout(recordTimerRef.current);
             recorderRef.current?.stop();
@@ -159,8 +212,8 @@ export default function Settings() {
             recordTimerRef.current = setTimeout(() => {
                 if (recorder.state === 'recording') recorder.stop();
             }, 15000);
-        } catch {
-            toast('Allow microphone access to record a voice reminder.');
+        } catch (err) {
+            toast(err?.message || 'Allow microphone access to record a voice reminder.');
         }
     }
 

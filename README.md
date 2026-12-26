@@ -15,6 +15,10 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.2.1 (2026-12-26)
+- Fixed crash after choosing an audio file (added missing `<files-path>` entry in `file_paths.xml` + safe error handling).
+- Replaced WebView mic recording with native Android `MediaRecorder` + `MediaPlayer` preview so voice recording works reliably after granting microphone permission.
+
 ### v1.2.0 (2026-12-26)
 - Added custom notification tones: pick any audio file from your phone or record a voice reminder (up to 15s) directly in **Settings → Dose reminders**, with live preview and reset to default.
 
