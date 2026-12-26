@@ -1,16 +1,16 @@
 package com.medtrack.app;
 
 import android.Manifest;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
-import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
-import androidx.core.content.FileProvider;
+import android.os.PowerManager;
+import android.provider.Settings;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -20,6 +20,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
+import org.json.JSONArray;
 
 @CapacitorPlugin(
     name = "NotificationTone",
@@ -37,63 +38,83 @@ public class NotificationTonePlugin extends Plugin {
     private String currentRecordingName;
     private MediaPlayer player;
 
-    private void cleanupOldCustomChannels(NotificationManager manager, String keepChannelId) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || manager == null) return;
-        for (NotificationChannel existing : manager.getNotificationChannels()) {
-            if (existing.getId().startsWith("medtrack-reminders-custom-")
-                && !existing.getId().equals(keepChannelId)) {
-                manager.deleteNotificationChannel(existing.getId());
-            }
+    @PluginMethod
+    public void syncNativeAlarms(PluginCall call) {
+        try {
+            JSArray alarms = call.getArray("alarms", new JSArray());
+            JSONArray jsonArray = new JSONArray(alarms.toString());
+            AlarmScheduler.replaceAll(getContext(), jsonArray);
+            JSObject ret = new JSObject();
+            ret.put("scheduled", jsonArray.length());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Failed to sync native alarms: " + e.getMessage());
         }
     }
 
-    private void applyChannelSound(Context context, String channelId, String channelName, File audioFile) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationManager manager =
-            (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) {
-            throw new IllegalStateException("NotificationManager unavailable");
-        }
-
-        cleanupOldCustomChannels(manager, channelId);
-
-        Uri contentUri = FileProvider.getUriForFile(
-            context,
-            context.getPackageName() + ".fileprovider",
-            audioFile
-        );
-
+    @PluginMethod
+    public void scheduleTestAlarm(PluginCall call) {
         try {
-            context.grantUriPermission(
-                "com.android.systemui",
-                contentUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            String channelId = call.getString("channelId", AlarmScheduler.DEFAULT_CHANNEL_ID);
+            if (channelId == null || channelId.isEmpty() || "medtrack-reminders".equals(channelId)) {
+                channelId = AlarmScheduler.DEFAULT_CHANNEL_ID;
+            }
+            AlarmScheduler.ensureDefaultAlarmChannel(getContext());
+            long triggerAt = System.currentTimeMillis() + 10_000L;
+            AlarmScheduler.scheduleOne(
+                getContext(),
+                99999,
+                triggerAt,
+                "MedTrack Test Alarm",
+                "If you hear this while locked, background alarms are working!",
+                channelId
             );
-        } catch (Exception ignored) {
-            // Some OEM builds restrict explicit grant; FileProvider flags still apply.
+            JSObject ret = new JSObject();
+            ret.put("triggerAt", triggerAt);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Failed to schedule test alarm: " + e.getMessage());
         }
+    }
 
-        AudioAttributes attrs = new AudioAttributes.Builder()
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-            .build();
+    @PluginMethod
+    public void checkBatteryOptimization(PluginCall call) {
+        boolean ignoring = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                ignoring = pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("ignoring", ignoring);
+        call.resolve(ret);
+    }
 
-        NotificationChannel channel = new NotificationChannel(
-            channelId,
-            channelName,
-            NotificationManager.IMPORTANCE_HIGH
-        );
-        channel.setDescription("Dose and follow-up visit reminders");
-        channel.enableVibration(true);
-        channel.setSound(contentUri, attrs);
-        manager.createNotificationChannel(channel);
+    @PluginMethod
+    public void requestIgnoreBatteryOptimization(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Context context = getContext();
+                PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(context.getPackageName())) {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(Uri.parse("package:" + context.getPackageName()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                }
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open battery settings: " + e.getMessage());
+        }
     }
 
     @PluginMethod
     public void setCustomChannelSound(PluginCall call) {
         try {
             String channelId = call.getString("channelId");
-            String channelName = call.getString("channelName", "MedTrack Reminders");
+            String channelName = call.getString("channelName", "MedTrack Custom Tone");
             String fileUri = call.getString("fileUri");
 
             if (channelId == null || fileUri == null) {
@@ -113,7 +134,7 @@ public class NotificationTonePlugin extends Plugin {
                 return;
             }
 
-            applyChannelSound(getContext(), channelId, channelName, audioFile);
+            AlarmScheduler.createCustomAlarmChannel(getContext(), channelId, channelName, audioFile);
 
             JSObject ret = new JSObject();
             ret.put("channelId", channelId);
@@ -129,10 +150,11 @@ public class NotificationTonePlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 NotificationManager manager =
                     (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
-                cleanupOldCustomChannels(manager, "");
+                AlarmScheduler.cleanupOldCustomChannels(manager, "");
+                AlarmScheduler.ensureDefaultAlarmChannel(getContext());
             }
             JSObject ret = new JSObject();
-            ret.put("channelId", "medtrack-reminders");
+            ret.put("channelId", AlarmScheduler.DEFAULT_CHANNEL_ID);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Failed to reset notification sound: " + e.getMessage());
@@ -209,7 +231,12 @@ public class NotificationTonePlugin extends Plugin {
         try {
             long ts = System.currentTimeMillis();
             String channelId = "medtrack-reminders-custom-" + ts;
-            applyChannelSound(getContext(), channelId, "MedTrack Custom Tone", currentRecordingFile);
+            AlarmScheduler.createCustomAlarmChannel(
+                getContext(),
+                channelId,
+                "MedTrack Custom Tone",
+                currentRecordingFile
+            );
 
             JSObject ret = new JSObject();
             ret.put("channelId", channelId);

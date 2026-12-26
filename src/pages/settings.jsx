@@ -27,13 +27,16 @@ import { ProfileIcon } from '../components/profile';
 import { calculateBmi } from '../lib/profile';
 import { upcomingNotifications } from '../lib/reminders';
 import {
+    checkBatteryOptimization,
     checkExactAlarms,
     isNativePlatform,
     openExactAlarmSettings,
     playSavedTone,
+    requestIgnoreBatteryOptimization,
     requestNativeNotificationPermission,
     resetCustomTone,
     saveCustomToneBlob,
+    scheduleTestAlarm,
     startNativeRecording,
     stopNativeRecording,
     syncScheduledNotifications,
@@ -81,6 +84,7 @@ export default function Settings() {
     ].filter(([, value]) => value);
     const [backup, setBackup] = useState(null);
     const [exactAlarmStatus, setExactAlarmStatus] = useState('granted');
+    const [batteryUnrestricted, setBatteryUnrestricted] = useState(true);
     const [recording, setRecording] = useState(false);
     const input = useRef(null);
     const toneInput = useRef(null);
@@ -91,6 +95,7 @@ export default function Settings() {
     useEffect(() => {
         if (!nativeAndroid) return;
         checkExactAlarms().then(setExactAlarmStatus);
+        checkBatteryOptimization().then(setBatteryUnrestricted);
     }, [nativeAndroid]);
     async function importFile(e) {
         const file = e.target.files[0];
@@ -356,6 +361,40 @@ export default function Settings() {
                                 }}
                             >
                                 Allow exact timing
+                            </button>
+                        )}
+                        {nativeAndroid && !batteryUnrestricted && (
+                            <button
+                                type="button"
+                                className="secondary"
+                                onClick={async () => {
+                                    try {
+                                        await requestIgnoreBatteryOptimization();
+                                        setTimeout(() => {
+                                            checkBatteryOptimization().then(setBatteryUnrestricted);
+                                        }, 1500);
+                                    } catch {
+                                        toast('Could not open battery settings.');
+                                    }
+                                }}
+                            >
+                                Unrestricted battery
+                            </button>
+                        )}
+                        {nativeAndroid && (
+                            <button
+                                type="button"
+                                className="secondary"
+                                onClick={async () => {
+                                    try {
+                                        await scheduleTestAlarm(state.reminders.channelId);
+                                        toast('Test alarm set for 10 seconds from now — lock your phone to test!');
+                                    } catch (err) {
+                                        toast(err?.message || 'Could not schedule test alarm.');
+                                    }
+                                }}
+                            >
+                                Test alarm (10s)
                             </button>
                         )}
                     </div>

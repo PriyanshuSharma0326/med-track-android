@@ -84,41 +84,78 @@ export async function ensureNotificationChannel() {
 
 let lastScheduleSignature = '';
 
-export async function syncScheduledNotifications(planned, channelId = 'medtrack-reminders') {
+export async function syncScheduledNotifications(planned, channelId = 'medtrack-alarms-v2') {
     if (!isNativePlatform()) return false;
+    const resolvedChannel =
+        !channelId || channelId === 'medtrack-reminders' ? 'medtrack-alarms-v2' : channelId;
     const signature = JSON.stringify([
-        channelId,
+        resolvedChannel,
         ...planned.map((item) => [item.id, item.at.getTime(), item.title, item.body]),
     ]);
     if (signature === lastScheduleSignature) return true;
 
-    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const [{ LocalNotifications }, { registerPlugin }] = await Promise.all([
+        import('@capacitor/local-notifications'),
+        import('@capacitor/core'),
+    ]);
+    const NotificationTone = registerPlugin('NotificationTone');
+
     const permission = await LocalNotifications.checkPermissions();
     if (permission.display !== 'granted') return false;
 
-    const pending = await LocalNotifications.getPending();
-    const stale = pending.notifications
-        .filter((n) => n.id >= 100000)
-        .map((n) => ({ id: n.id }));
-    if (stale.length) {
-        await LocalNotifications.cancel({ notifications: stale });
+    // Clear any legacy Capacitor LocalNotifications alarms so they never double-ring.
+    try {
+        const pending = await LocalNotifications.getPending();
+        const stale = pending.notifications
+            .filter((n) => n.id >= 100000)
+            .map((n) => ({ id: n.id }));
+        if (stale.length) {
+            await LocalNotifications.cancel({ notifications: stale });
+        }
+    } catch {
+        // Non-fatal.
     }
 
-    if (planned.length) {
-        await LocalNotifications.schedule({
-            notifications: planned.map((item) => ({
-                id: item.id,
-                title: item.title,
-                body: item.body,
-                channelId: channelId || 'medtrack-reminders',
-                schedule: { at: item.at, allowWhileIdle: true },
-                extra: { key: item.key },
-            })),
-        });
-    }
+    await NotificationTone.syncNativeAlarms({
+        alarms: planned.map((item) => ({
+            id: item.id,
+            triggerAt: item.at.getTime(),
+            title: item.title,
+            body: item.body,
+            channelId: resolvedChannel,
+        })),
+    });
 
     lastScheduleSignature = signature;
     return true;
+}
+
+export async function scheduleTestAlarm(channelId = 'medtrack-alarms-v2') {
+    if (!isNativePlatform()) return;
+    const { registerPlugin } = await import('@capacitor/core');
+    const NotificationTone = registerPlugin('NotificationTone');
+    const resolvedChannel =
+        !channelId || channelId === 'medtrack-reminders' ? 'medtrack-alarms-v2' : channelId;
+    return NotificationTone.scheduleTestAlarm({ channelId: resolvedChannel });
+}
+
+export async function checkBatteryOptimization() {
+    if (!isNativePlatform()) return true;
+    try {
+        const { registerPlugin } = await import('@capacitor/core');
+        const NotificationTone = registerPlugin('NotificationTone');
+        const result = await NotificationTone.checkBatteryOptimization();
+        return Boolean(result.ignoring);
+    } catch {
+        return true;
+    }
+}
+
+export async function requestIgnoreBatteryOptimization() {
+    if (!isNativePlatform()) return;
+    const { registerPlugin } = await import('@capacitor/core');
+    const NotificationTone = registerPlugin('NotificationTone');
+    await NotificationTone.requestIgnoreBatteryOptimization();
 }
 
 export async function saveCustomToneBlob(blob, extension = 'm4a') {

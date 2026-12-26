@@ -16,6 +16,11 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.2.2 (2026-12-26)
+- Replaced Capacitor inexact scheduling with a native Android **`AlarmManager.setAlarmClock` + `AlarmReceiver` + `BootReceiver`** engine so dose & visit alarms ring at the exact minute even when minimized, swiped from recents, locked in Doze, or after reboot.
+- Upgraded alarm channels to `USAGE_ALARM` with `VISIBILITY_PUBLIC`, `bypassDnd`, `WakeLock`, and `FLAG_INSISTENT` for reliable lock-screen alerting.
+- Added **Unrestricted battery** shortcut and **Test alarm (10s)** button in **Settings → Dose reminders**.
+
 ### v1.2.1 (2026-12-26)
 - Fixed crash after choosing an audio file (added missing `<files-path>` entry in `file_paths.xml` + safe error handling).
 - Replaced WebView mic recording with native Android `MediaRecorder` + `MediaPlayer` preview so voice recording works reliably after granting microphone permission.
