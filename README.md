@@ -5,9 +5,10 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 ## Download APK
 
 ### Latest version
-- **[MedTrack v1.1.3 APK (Google Drive)](https://drive.google.com/file/d/1hnVJjI5LJtE2sWBXekJtGZdBLMiIvkLg/view?usp=sharing)** — Fixed blank gap above the keyboard when focusing input fields.
+- **[MedTrack v1.2.0 APK (Google Drive)](https://drive.google.com/file/d/1cCustjzM_HrUsyZrhn9X6Gm6yrF6T1zJ/view?usp=sharing)** — Added custom notification tones (pick audio file or record voice reminder).
 
 ### Previous versions
+- [MedTrack v1.1.3 APK (Google Drive)](https://drive.google.com/file/d/1hnVJjI5LJtE2sWBXekJtGZdBLMiIvkLg/view?usp=sharing) — Fixed blank gap above the keyboard when focusing input fields.
 - [MedTrack v1.1.1 APK (Google Drive)](https://drive.google.com/file/d/1mX4IXhwm-1G5C2asG_UdpmYYawa62lBi/view?usp=sharing) — Fixed Android status bar and navigation bar overlap.
 - [MedTrack v1.1.0 APK (Google Drive)](https://drive.google.com/file/d/1cm-IOaKNnfawNd_PNKRPwYSbmd0fNRW7/view?usp=sharing) — Added background alarms that fire even when the app is closed.
 - [MedTrack v1.0.0 APK (Google Drive)](https://drive.google.com/file/d/1YMgHO9wSf_oQbtIXmhWl_OMJNYUdS-g8/view?usp=sharing) — Initial Android release.
