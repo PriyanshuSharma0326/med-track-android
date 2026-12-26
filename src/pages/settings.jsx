@@ -1,6 +1,6 @@
 import TimeField from '../components/time-field';
 import AppColorPicker from '../components/app-color-picker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Bell,
@@ -82,6 +82,13 @@ export default function Settings() {
             ),
         ],
     ].filter(([, value]) => value);
+    const nextAlarms = useMemo(() => upcomingNotifications(state), [state]);
+    const nextAlarm = nextAlarms[0] || null;
+    const nextAlarmText = nextAlarm
+        ? `${nextAlarm.title} · ${nextAlarm.at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${nextAlarm.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} (${nextAlarms.length} scheduled)`
+        : state.reminders.enabled
+          ? 'No upcoming untaken doses scheduled in the next 14 days.'
+          : 'Turn on "Remind me about scheduled doses" above.';
     const [backup, setBackup] = useState(null);
     const [exactAlarmStatus, setExactAlarmStatus] = useState('granted');
     const [batteryUnrestricted, setBatteryUnrestricted] = useState(true);
@@ -337,7 +344,20 @@ export default function Settings() {
                                 id={'reminder-' + slot}
                                 value={state.reminders[slot]}
                                 onChange={(time) =>
-                                    update((s) => ({ ...s, reminders: { ...s.reminders, [slot]: time } }))
+                                    update((s) => {
+                                        const today = dateKey();
+                                        const prefix = `dose/${today}/${slot}`;
+                                        const delivered = Object.fromEntries(
+                                            Object.entries(s.delivered).filter(
+                                                ([k]) => k !== prefix && !k.startsWith(prefix + '/'),
+                                            ),
+                                        );
+                                        return {
+                                            ...s,
+                                            delivered,
+                                            reminders: { ...s.reminders, [slot]: time },
+                                        };
+                                    })
                                 }
                             />
                         </div>
@@ -347,6 +367,9 @@ export default function Settings() {
                             ? 'Alarms are scheduled for the next 14 days and fire even when MedTrack is closed. Opening the app keeps them up to date.'
                             : 'Dose and visit alerts run while MedTrack is open.'}
                     </p>
+                    {nativeAndroid && (
+                        <p className="text-xs font-medium text-accent">{nextAlarmText}</p>
+                    )}
                     <div className="flex items-center flex-wrap gap-3 actions">
                         <button className="secondary" onClick={enableNotifications}>
                             <Bell size={15} />

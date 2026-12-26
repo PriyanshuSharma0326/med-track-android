@@ -17,6 +17,10 @@ MedTrack is a local-first medicine tracker built with **React, Vite, Tailwind CS
 
 ## Changelog
 
+### v1.2.3 (2026-12-26)
+- Fixed bug where changing a dose reminder time (e.g. evening alarm to the next minute) was skipped because `delivered` keyed only on `day/slot` instead of `day/slot/time`.
+- Added live **Next alarm** status in **Settings → Dose reminders** showing the exact next scheduled alarm and count.
+
 ### v1.2.2 (2026-12-26)
 - Replaced Capacitor inexact scheduling with a native Android **`AlarmManager.setAlarmClock` + `AlarmReceiver` + `BootReceiver`** engine so dose & visit alarms ring at the exact minute even when minimized, swiped from recents, locked in Doze, or after reboot.
 - Upgraded alarm channels to `USAGE_ALARM` with `VISIBILITY_PUBLIC`, `bypassDnd`, `WakeLock`, and `FLAG_INSISTENT` for reliable lock-screen alerting.

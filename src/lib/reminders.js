@@ -27,7 +27,7 @@ export function dueReminders(state, now = new Date()) {
                 schedule.some((dose) => dose.slot === slot && dose.validDose && !dose.taken)
             ) {
                 due.push({
-                    key: ['dose', today, slot].join('/'),
+                    key: ['dose', today, slot, state.reminders[slot]].join('/'),
                     title: 'Medication reminder',
                     body: 'Check your ' + slot + ' doses.',
                 });
@@ -66,7 +66,7 @@ export function upcomingNotifications(state, now = new Date(), days = 14) {
                 const time = state.reminders[slot];
                 const at = scheduledAt(day, time);
                 if (at.getTime() <= nowMs) continue;
-                const key = ['dose', day, slot].join('/');
+                const key = ['dose', day, slot, time].join('/');
                 if (state.delivered[key]) continue;
                 const names = doses.map((dose) => dose.medicine.name);
                 const summary =
@@ -101,7 +101,7 @@ export function upcomingNotifications(state, now = new Date(), days = 14) {
         });
     }
 
-    return planned;
+    return planned.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 export async function notify(title, body, tag) {
